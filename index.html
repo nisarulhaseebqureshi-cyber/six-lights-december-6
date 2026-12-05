@@ -1528,13 +1528,15 @@
   sc.addEventListener('touchmove',function(e){ if(scratching){ e.preventDefault(); scratchAt(e); } },{passive:false});
   sc.addEventListener('touchend',function(){ scratching=false; checkScratch(); });
 
-  /* ---- catch the gifts: 30 seconds, one-time only — no replay anywhere.
+  /* ---- catch the gifts: 30 seconds, with a Retry / Try Again option.
          Exactly 47 drops fall in total; tapping one scores a point. Catch
          45 or more and the final surprise page (Style 2) opens; catch fewer
          than 45 and only the score remains — no surprise. The game also
          ends early once all 47 drops have fallen and been resolved.
          Leaving the page mid-game pauses it; coming back resumes the same
-         single game, never a fresh one. ---- */
+         game. When a game ends, a Try Again button appears (in the arena
+         overlay and under the score) — tapping it resets score, timer,
+         drops and items and starts a fresh game straight away. ---- */
   var catchArena=document.getElementById('catchArena');
   var catchIdle=document.getElementById('catchIdle');
   var catchTimeEl=document.getElementById('catchTime');
@@ -1660,12 +1662,41 @@
       endBig.textContent='Time is up!';
       endP.innerHTML='You caught <b>'+catchScore+'</b> of '+CATCH_TOTAL+' gifts.';
     }
-    catchReveal.appendChild(label); catchReveal.appendChild(text);
-    endBox.appendChild(endBig); endBox.appendChild(endP);
+    var retryBtn=document.createElement('button');
+    retryBtn.type='button'; retryBtn.className='btn btn-gold';
+    retryBtn.textContent='↻ Try Again';
+    retryBtn.setAttribute('aria-label','Retry the Catch the Gifts game');
+    retryBtn.style.marginTop='16px';
+    retryBtn.addEventListener('click', catchRetry);
+    var retryBtn2=document.createElement('button');
+    retryBtn2.type='button'; retryBtn2.className='btn btn-ghost';
+    retryBtn2.textContent='↻ Retry the game';
+    retryBtn2.setAttribute('aria-label','Retry the Catch the Gifts game');
+    retryBtn2.style.marginTop='12px';
+    retryBtn2.addEventListener('click', catchRetry);
+    catchReveal.appendChild(label); catchReveal.appendChild(text); catchReveal.appendChild(retryBtn2);
+    endBox.appendChild(endBig); endBox.appendChild(endP); endBox.appendChild(retryBtn);
     catchIdle.appendChild(endBox);
     catchIdle.style.display='grid';
     burst(70, window.innerWidth/2, window.innerHeight*0.3);
     if(won) scheduleAdvance(2600);
+  }
+  function catchRetry(){
+    /* Cancel a pending auto-advance to the final surprise so choosing
+       Retry keeps the reader on the game instead of being carried away. */
+    if(advanceTimer){ clearTimeout(advanceTimer); advanceTimer=null; }
+    if(catchSpawnTimer) clearInterval(catchSpawnTimer);
+    if(catchCountTimer) clearInterval(catchCountTimer);
+    if(catchRafId) cancelAnimationFrame(catchRafId);
+    catchSpawnTimer=null; catchCountTimer=null; catchRafId=null;
+    catchClearItems();
+    catchPlaying=false; catchPaused=false; catchEnded=false; catchPlayed=false;
+    catchScore=0; catchTimeLeft=30; catchSpawned=0;
+    catchScoreEl.textContent='0';
+    if(catchDropsEl) catchDropsEl.textContent='0 / '+CATCH_TOTAL;
+    catchTimeEl.textContent='30s';
+    catchReveal.innerHTML='';
+    catchStart();
   }
   function catchStart(){
     if(catchPlayed || catchPlaying) return;
